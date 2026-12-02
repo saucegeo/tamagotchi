@@ -7,6 +7,8 @@ int minigameSelection = 0;
 namespace {
 
 enum MenuItem {
+    ITEM_MOOD,
+    ITEM_DIARY,
     ITEM_CATCH,
     ITEM_JUMP,
     ITEM_FISH,
@@ -22,6 +24,8 @@ enum MenuItem {
 
 const char* itemLabel(int i) {
     switch (i) {
+        case ITEM_MOOD:    return "MY MOOD";
+        case ITEM_DIARY:   return "MOOD DIARY";
         case ITEM_CATCH:   return "CATCH";
         case ITEM_JUMP:    return "JUMP";
         case ITEM_FISH:    return "FISHING";
@@ -37,7 +41,8 @@ const char* itemLabel(int i) {
 
 // Games that are not allowed while the pet is sick
 bool isGame(int i) {
-    return i != ITEM_MUSIC && i != ITEM_EXIT && i != ITEM_FORTUNE;
+    return i != ITEM_MUSIC && i != ITEM_EXIT && i != ITEM_FORTUNE &&
+           i != ITEM_MOOD && i != ITEM_DIARY;
 }
 
 void goIdle() {
@@ -94,6 +99,12 @@ void handleMinigameMenu() {
         M5.Speaker.tone(1600, 50);
 
         switch (minigameSelection) {
+            case ITEM_MOOD:
+                currentState = STATE_MOOD_CHECKIN;
+                break;
+            case ITEM_DIARY:
+                currentState = STATE_MOOD_HISTORY;
+                break;
             case ITEM_CATCH:
                 currentState = STATE_MINIGAME_CATCH;
                 gameScore = 0;

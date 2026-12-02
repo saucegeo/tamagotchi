@@ -15,3 +15,5 @@
 *.bak
 *.tmp
 *.log
+# Wi-Fi passwords (never commit this file)
+src/content/WifiConfig.h

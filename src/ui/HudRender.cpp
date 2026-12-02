@@ -4,6 +4,8 @@
 #include "app/GameContext.h"
 #include "content/SpecialDays.h"
 #include "ui/Widgets.h"
+#include "journal/Journal.h"
+#include "journal/Mood.h"
 
 
 void drawStatsBar() {
@@ -17,6 +19,12 @@ void drawStatsBar() {
     canvas.setCursor(75, 5);
     canvas.printf("Age:%d", pet.age);
 
+
+    // Today's mood as a colored dot
+    int todayMood = journalTodayMood();
+    if (todayMood >= 0) {
+        canvas.fillCircle(124, 8, 5, moodColor(todayMood));
+    }
 
     canvas.setTextColor(TFT_WHITE, TFT_BLACK);
     canvas.setCursor(5, 20);

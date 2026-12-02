@@ -2,6 +2,8 @@
 #include <EEPROM.h>
 #include "app/Game.h"
 #include "hardware/Battery.h"
+#include "net/TimeSync.h"
+#include <time.h>
 
 // ---- Settings you can tweak ----
 // Pet gets 1 year older for every AGE_INTERVAL_MIN minutes the device is on.
@@ -25,17 +27,30 @@ int lastSpecialDayShown = -1;
 // Reads the RTC (if the board has one) and sets currentSpecialDay.
 // Returns the current month, or 0 if the date is unknown.
 int refreshSpecialDay() {
-    if (!M5.Rtc.isEnabled()) {
+    // The StickS3 has no clock chip; the date comes from Wi-Fi at boot
+    if (!clockIsSet()) {
         currentSpecialDay = -1;
         return 0;
     }
-    auto dt = M5.Rtc.getDateTime();
-    if (dt.date.year < 2024) {  // clock was never set
-        currentSpecialDay = -1;
-        return 0;
-    }
-    currentSpecialDay = checkSpecialDay(dt.date.month, dt.date.date);
-    return dt.date.month;
+    time_t now = time(nullptr);
+    struct tm lt;
+    localtime_r(&now, &lt);
+    currentSpecialDay = checkSpecialDay(lt.tm_mon + 1, lt.tm_mday);
+    return lt.tm_mon + 1;
+}
+
+// Boot screen while connecting to Wi-Fi
+void bootStatus(const char* msg) {
+    canvas.fillScreen(TFT_BLACK);
+    canvas.setTextColor(TFT_MAGENTA, TFT_BLACK);
+    canvas.setTextSize(2);
+    canvas.setCursor(20, 40);
+    canvas.print("Waking up...");
+    canvas.setTextSize(1);
+    canvas.setTextColor(TFT_DARKGREY, TFT_BLACK);
+    canvas.setCursor(20, 75);
+    canvas.print(msg);
+    canvas.pushSprite(0, 0);
 }
 
 void saveAll() {
@@ -71,6 +86,13 @@ void setup() {
         canvas.createSprite(M5.Display.width(), M5.Display.height());
     }
 
+
+    // Mood diary storage, then the date over Wi-Fi
+    bootStatus("Opening the diary...");
+    if (!journalBegin()) {
+        Serial.println("LittleFS mount failed");
+    }
+    syncClockOverWifi(bootStatus);
 
     EEPROM.begin(512);
 
@@ -160,7 +182,8 @@ void loop() {
 
 
     // Safety net: the mic must never stay on outside the candle game
-    if (micActive && currentState != STATE_BLOW_CANDLE) {
+    if (micActive && currentState != STATE_BLOW_CANDLE &&
+        currentState != STATE_MOOD_CHECKIN) {
         micStop();
     }
 
@@ -288,6 +311,12 @@ void loop() {
         lastSpecialDayShown = currentSpecialDay;
         loveNoteText = specialDays[currentSpecialDay].message;
         currentState = STATE_LOVE_NOTE;
+        stateStartTime = now;
+    }
+
+    // Daily mood check-in
+    if (currentState == STATE_IDLE && journalCheckInDue(now)) {
+        currentState = STATE_MOOD_CHECKIN;
         stateStartTime = now;
     }
 
@@ -442,6 +471,12 @@ void loop() {
         case STATE_FEED_MENU:
             handleFeedMenu();
             break;
+        case STATE_MOOD_CHECKIN:
+            handleMoodCheckin();
+            break;
+        case STATE_MOOD_HISTORY:
+            handleMoodHistory();
+            break;
         case STATE_SICK:
             drawCharacter(canvas.width() / 2 + 30, canvas.height() / 2 + 10);
             break;
@@ -461,7 +496,9 @@ void loop() {
         currentState != STATE_LOVE_METER &&
         currentState != STATE_DEAD &&
         currentState != STATE_DISCIPLINE_CALL &&
-        currentState != STATE_FEED_MENU) {
+        currentState != STATE_FEED_MENU &&
+        currentState != STATE_MOOD_CHECKIN &&
+        currentState != STATE_MOOD_HISTORY) {
         drawStatsBar();
 
 
@@ -474,6 +511,8 @@ void loop() {
 
 
     canvas.pushSprite(0, 0);
+
+    journalUpdate();
 
 
     static unsigned long lastSave = 0;

@@ -9,6 +9,8 @@
 #include "content/SpecialDays.h"
 #include "hardware/AudioPlayer.h"
 #include "hardware/Microphone.h"
+#include "journal/Journal.h"
+#include "journal/Mood.h"
 #include "hardware/MotionInput.h"
 #include "hardware/Sensors.h"
 #include "minigames/catch-game/CatchGame.h"

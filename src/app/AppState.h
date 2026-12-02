@@ -22,7 +22,9 @@ enum GameState {
     STATE_LOVE_METER,
     STATE_DEAD,
     STATE_DISCIPLINE_CALL,
-    STATE_FEED_MENU
+    STATE_FEED_MENU,
+    STATE_MOOD_CHECKIN,
+    STATE_MOOD_HISTORY
 };
 
 extern GameState currentState;
@@ -57,5 +59,7 @@ void handleLoveMeter();
 void handleDeathState();
 void handleDisciplineCall();
 void handleFeedMenu();
+void handleMoodCheckin();
+void handleMoodHistory();
 
 #endif
