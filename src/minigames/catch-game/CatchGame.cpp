@@ -14,12 +14,25 @@ void handleMinigameCatch() {
     static int catchAnimTimer = 0;
     static int missAnimTimer = 0;
     static bool showInstructions = true;
+    static unsigned long enterStamp = 0;
 
+    if (stateJustEntered(enterStamp)) {
+        showInstructions = true;
+        catchAnimTimer = 0;
+        missAnimTimer = 0;
+        playerX = canvas.width() / 2;
+        objectX = random(20, canvas.width() - 20);
+        objectY = 10;
+        gameScore = 0;
+        gameActive = true;
+    }
+
+    const unsigned long INTRO_MS = 3000;
+    const unsigned long GAME_MS = 20000;
     unsigned long elapsed = millis() - stateStartTime;
-    unsigned long timeLeft = 20000 - elapsed;
 
 
-    if (elapsed < 3000 && showInstructions) {
+    if (elapsed < INTRO_MS && showInstructions) {
         canvas.setTextColor(TFT_YELLOW, TFT_BLACK);
         canvas.setTextSize(2);
         canvas.setCursor(20, 25);
@@ -35,13 +48,17 @@ void handleMinigameCatch() {
     }
     showInstructions = false;
 
+    // Game clock starts after the intro
+    unsigned long playTime = elapsed - INTRO_MS;
+    unsigned long timeLeft = playTime < GAME_MS ? GAME_MS - playTime : 0;
+
 
     canvas.setTextColor(TFT_CYAN, TFT_BLACK);
     canvas.setCursor(5, 5);
     canvas.printf("Score: %d", gameScore);
 
 
-    int timerWidth = (timeLeft * 110) / 20000;
+    int timerWidth = (timeLeft * 110) / GAME_MS;
     canvas.fillRect(5, 15, timerWidth, 3, TFT_GREEN);
     canvas.drawRect(5, 15, 110, 3, TFT_WHITE);
 
@@ -53,14 +70,10 @@ void handleMinigameCatch() {
 
 
     int heartPulse = (millis() / 150) % 2;
-    canvas.setTextColor(TFT_RED, TFT_WHITE);
-    canvas.setTextSize(2 + heartPulse);
-    canvas.setCursor(objectX - 5, objectY);
-    canvas.print("<3");
-    canvas.setTextSize(1);
+    drawHeartIcon(objectX - 6, objectY, 12 + heartPulse * 2, TFT_RED);
 
 
-    objectY += 2 + (elapsed / 5000);
+    objectY += 2 + (playTime / 5000);
 
 
     if (objectY >= canvas.height() - 25 && objectY <= canvas.height() - 15) {
@@ -121,7 +134,7 @@ void handleMinigameCatch() {
     }
 
 
-    if (elapsed > 20000) {
+    if (timeLeft == 0) {
         currentState = STATE_MINIGAME_RESULT;
         stateStartTime = millis();
         gameActive = false;

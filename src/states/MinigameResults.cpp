@@ -63,7 +63,7 @@ void handleMinigameResult() {
     canvas.setCursor(10, canvas.height() - 10);
     canvas.print("Press any button");
 
-    if (M5.BtnA.wasPressed() || M5.BtnB.wasPressed()) {
+    if (elapsed > 700 && (M5.BtnA.wasPressed() || M5.BtnB.wasPressed())) {
         currentState = STATE_IDLE;
         M5.Speaker.tone(1400, 50);
     }

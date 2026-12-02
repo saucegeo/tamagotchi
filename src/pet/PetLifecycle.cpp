@@ -21,8 +21,8 @@ unsigned long lastHungerUpdate = 0;
 unsigned long lastHappinessUpdate = 0;
 unsigned long lastEnergyUpdate = 0;
 
-const unsigned long HUNGER_INTERVAL = 1200000;
-const unsigned long HAPPINESS_INTERVAL = 1800000;
+const unsigned long HUNGER_INTERVAL = 2700000;     // 45 min per heart
+const unsigned long HAPPINESS_INTERVAL = 3600000;  // 60 min per heart
 const unsigned long ENERGY_INTERVAL = 3600000;
 const unsigned long POOP_INTERVAL_BABY = 900000;
 const unsigned long POOP_INTERVAL_NORMAL = 10800000;
@@ -181,20 +181,11 @@ void resetPet() {
     nextDisciplineCall = 0;
 
 
-    EEPROM.write(0, 0);
-    EEPROM.write(1, 8);
-    EEPROM.write(2, 4);
-    EEPROM.write(3, 4);
-    EEPROM.write(4, 12);
-    EEPROM.write(5, 0);
-    EEPROM.write(6, 0);
-    EEPROM.write(7, 10);
-    EEPROM.write(8, 0);
-    EEPROM.write(9, 0);
-    EEPROM.write(10, 0);
-    EEPROM.write(11, 0);
-    EEPROM.write(12, 1);
-    EEPROM.write(13, 1);
+    extern unsigned int ageMinutes;
+    ageMinutes = 0;
+    pet.saveToEEPROM();
+    EEPROM.write(18, 0);  // age progress
+    EEPROM.write(19, 0);
     EEPROM.commit();
 
 

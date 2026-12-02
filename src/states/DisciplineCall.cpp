@@ -31,14 +31,18 @@ void handleDisciplineCall() {
     if (M5.BtnA.wasPressed()) {
         pet.updateDiscipline(25);
         currentState = STATE_IDLE;
-        M5.Speaker.tone(1200, 100);
-        delay(100);
-        M5.Speaker.tone(1500, 100);
+        M5.Speaker.tone(1400, 120);
         return;
     }
 
 
-    if (M5.BtnB.wasPressed() || millis() - stateStartTime > 10000) {
+    if (millis() - stateStartTime > 10000) {
+        pet.incrementCareMistake();
+        currentState = STATE_IDLE;
+        return;
+    }
+
+    if (M5.BtnB.wasPressed()) {
         currentState = STATE_IDLE;
         M5.Speaker.tone(800, 50);
     }

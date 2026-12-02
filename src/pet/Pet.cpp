@@ -262,16 +262,9 @@ void Pet::checkSulking() {
   unsigned long sulkDuration = millis() - sulkStartTime;
 
 
+  // Sulking wears off by itself after 5 minutes
   if (sulkDuration > 300000) {
     endSulking();
-  }
-
-
-
-
-  if (sulkDuration > 900000) {
-    endSulking();
-
   }
 }
 

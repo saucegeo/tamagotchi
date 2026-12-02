@@ -1,21 +1,67 @@
 #include "app/Game.h"
 #include "hardware/Sensors.h"
+#include "hardware/Microphone.h"
+
+// Blow into the mic to put out the candle.
+// The first 2 seconds measure the room noise so the game works
+// in a quiet bedroom and in a noisy living room.
+
+namespace {
+
+const unsigned long INTRO_MS = 2000;
+const int BLOW_GOAL = 25;
+
+int blowProgress = 0;
+bool candleBlownOut = false;
+unsigned long blowOutTime = 0;
+long noiseSum = 0;
+int noiseSamples = 0;
+int blowThreshold = 500;
+unsigned long lastDecay = 0;
+unsigned long enterStamp = 0;
+
+void leaveCandle(GameState next) {
+    micStop();
+    currentState = next;
+    stateStartTime = millis();
+}
+
+void drawCandle(int x, int y, int flameSize, int flicker) {
+    canvas.fillRect(x, y, 6, 15, TFT_CYAN);
+    canvas.drawFastVLine(x + 3, y - 2, 2, TFT_DARKGREY);
+    if (flameSize > 1) {
+        canvas.fillCircle(x + 3, y - 3 - flicker, flameSize, TFT_ORANGE);
+        canvas.fillCircle(x + 3, y - 5 - flicker, flameSize > 2 ? flameSize - 2 : 1, TFT_YELLOW);
+    }
+}
+
+}  // namespace
 
 void handleBlowCandle() {
-    const int BLOW_THRESHOLD = 500;
+    if (stateJustEntered(enterStamp)) {
+        blowProgress = 0;
+        candleBlownOut = false;
+        blowOutTime = 0;
+        noiseSum = 0;
+        noiseSamples = 0;
+        blowThreshold = 500;
+        lastDecay = millis();
+        micStart();
+    }
 
-    // Using static means its only instantiated once in memory
-    // We need the variables everytime the minigame starts
-    static int blowProgress = 0;
-    static bool candleBlownOut = false;
-    static unsigned long blowOutTime = 0;
+    micUpdate();
 
     int centerX = canvas.width() / 2 + 30;
     int centerY = canvas.height() / 2 + 10;
     unsigned long elapsed = millis() - stateStartTime;
 
-    // Minigame title screen
-    if (elapsed < 2000) {
+    // Intro: show instructions and learn the background noise level
+    if (elapsed < INTRO_MS) {
+        if (elapsed > 300) {  // skip the first readings while the mic wakes up
+            noiseSum += micLevel;
+            noiseSamples++;
+        }
+
         canvas.setTextColor(TFT_YELLOW, TFT_BLACK);
         canvas.setTextSize(2);
         canvas.setCursor(25, 20);
@@ -23,17 +69,23 @@ void handleBlowCandle() {
         canvas.setTextSize(1);
         canvas.setTextColor(TFT_WHITE, TFT_BLACK);
         canvas.setCursor(15, 45);
-        canvas.print("Blow out candle!");
+        canvas.print("Blow on the mic to");
+        canvas.setCursor(15, 57);
+        canvas.print("put out the candle!");
+        canvas.setTextColor(TFT_DARKGREY, TFT_BLACK);
+        canvas.setCursor(15, 75);
+        canvas.print("(stay quiet...)");
 
-
-        // The flame on the candle flickers
-        int flicker = (millis() / 100) % 3;
-        canvas.fillRect(centerX, centerY + 10, 6, 15, TFT_CYAN);
-        canvas.fillCircle(centerX + 3, centerY + 7 - flicker, 4, TFT_ORANGE);
-        canvas.fillCircle(centerX + 3, centerY + 5 - flicker, 2, TFT_YELLOW);
+        drawCandle(centerX + 20, centerY + 10, 5, (millis() / 100) % 3);
         return;
     }
 
+    // Set the threshold once, right after the intro
+    if (noiseSamples > 0) {
+        int baseline = noiseSum / noiseSamples;
+        blowThreshold = max(baseline * 3, baseline + 300);
+        noiseSamples = 0;
+    }
 
     if (candleBlownOut) {
         unsigned long celebTime = millis() - blowOutTime;
@@ -44,6 +96,7 @@ void handleBlowCandle() {
             canvas.setCursor(centerX + 20 + (i % 3) * 3, smokeY);
             canvas.print("o");
         }
+        drawCandle(centerX + 20, centerY + 10, 0, 0);
 
         canvas.setTextColor(TFT_YELLOW, TFT_BLACK);
         canvas.setTextSize(2);
@@ -51,22 +104,16 @@ void handleBlowCandle() {
         canvas.print("WISH MADE!");
         canvas.setTextSize(1);
 
-
         if (celebTime < 2000) {
             int sparkle = (celebTime / 100) % 4;
             canvas.setTextColor(TFT_YELLOW, TFT_BLACK);
-            canvas.setCursor(10 + sparkle * 30, 50 - (sparkle * 5));
+            canvas.setCursor(10 + sparkle * 30, 55 - (sparkle * 5));
             canvas.print("*");
         }
 
         if (celebTime > 2500) {
-            pet.updateHappiness(4);
-            // Reset the minigame variables for the next run
-            candleBlownOut = false; 
-            blowProgress = 0;
-            blowOutTime = 0;
-
-              currentState = STATE_IDLE;
+            pet.updateHappiness(2);
+            currentState = STATE_IDLE;
         }
         return;
     }
@@ -76,57 +123,43 @@ void handleBlowCandle() {
     int flameSize = 6 - (blowProgress / 5);
     if (flameSize < 1) flameSize = 1;
     int flameFlicker = (millis() / (100 + blowProgress * 5)) % 3;
+    bool blowing = micLevel > blowThreshold;
 
-    canvas.fillRect(centerX + 20, centerY + 5, 6, 15, TFT_CYAN);
+    drawCandle(centerX + 20, centerY + 5, flameSize, blowing ? flameFlicker + 2 : flameFlicker);
 
-    if (flameSize > 1) {
-
-        canvas.fillCircle(centerX + 23, centerY + 2 - flameFlicker, flameSize, TFT_ORANGE);
-        canvas.fillCircle(centerX + 23, centerY - flameFlicker, flameSize - 2, TFT_YELLOW);
-
-
-        if (micLevel > BLOW_THRESHOLD) {
-            canvas.setTextColor(TFT_CYAN, TFT_BLACK);
-            for (int i = 0; i < 3; i++) {
-                canvas.drawLine(centerX - 10, centerY + i * 3, centerX + 15, centerY + i * 3 - 2, TFT_CYAN);
-            }
+    if (blowing) {
+        for (int i = 0; i < 3; i++) {
+            canvas.drawLine(centerX - 5, centerY + i * 3, centerX + 15, centerY + i * 3 - 2, TFT_CYAN);
         }
     }
-
 
     canvas.setTextColor(TFT_YELLOW, TFT_BLACK);
     canvas.setCursor(10, 5);
     canvas.print("BLOW CANDLE");
 
-
-    int barWidth = (micLevel * 100) / 1000;
+    // Mic meter, scaled so the threshold sits at 60% of the bar
+    int barWidth = (micLevel * 60) / max(blowThreshold, 1);
     if (barWidth > 100) barWidth = 100;
-    canvas.fillRect(10, 20, barWidth, 5, micLevel > BLOW_THRESHOLD ? TFT_GREEN : TFT_ORANGE);
+    canvas.fillRect(10, 20, barWidth, 5, blowing ? TFT_GREEN : TFT_ORANGE);
     canvas.drawRect(10, 20, 100, 5, TFT_WHITE);
-
+    canvas.drawFastVLine(70, 18, 9, TFT_WHITE);
 
     canvas.setTextColor(TFT_WHITE, TFT_BLACK);
     canvas.setCursor(10, 30);
-    canvas.printf("Progress: %d%%", (blowProgress * 100) / 25);
+    canvas.printf("Progress: %d%%", (blowProgress * 100) / BLOW_GOAL);
 
-
-    if (elapsed > 1000 && micLevel > BLOW_THRESHOLD) {
+    if (blowing) {
         blowProgress++;
-        if (blowProgress % 3 == 0) {
-            M5.Speaker.tone(800 + (blowProgress * 20), 30);
-        }
-
-
-        if (blowProgress >= 25) {
+        if (blowProgress >= BLOW_GOAL) {
             candleBlownOut = true;
             blowOutTime = millis();
+            micStop();  // gives the speaker back for the celebration
             M5.Speaker.tone(2000, 200);
         }
-    } else {
-
-        if (blowProgress > 0 && millis() % 100 == 0) {
-            blowProgress--;
-        }
+    } else if (blowProgress > 0 && millis() - lastDecay > 150) {
+        // Flame slowly comes back if you stop blowing
+        blowProgress--;
+        lastDecay = millis();
     }
 
     canvas.setTextColor(TFT_DARKGREY, TFT_BLACK);
@@ -134,10 +167,6 @@ void handleBlowCandle() {
     canvas.print("B:Back");
 
     if (M5.BtnB.wasPressed()) {
-        // Reset the minigame variables for the next run
-        candleBlownOut = false; 
-        blowProgress = 0;
-        blowOutTime = 0;
-        currentState = STATE_IDLE;
+        leaveCandle(STATE_IDLE);
     }
 }

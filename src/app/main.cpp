@@ -3,9 +3,52 @@
 #include "app/Game.h"
 #include "hardware/Battery.h"
 
+// ---- Settings you can tweak ----
+// Pet gets 1 year older for every AGE_INTERVAL_MIN minutes the device is on.
+const unsigned int AGE_INTERVAL_MIN = 24 * 60;
+// How often a surprise love note can pop up when the pet is happy.
+const unsigned long LOVE_NOTE_MIN_MS = 20UL * 60UL * 1000UL;
+const unsigned long LOVE_NOTE_MAX_MS = 45UL * 60UL * 1000UL;
+
+// EEPROM layout (bytes 0-17 are the pet, see Pet::saveToEEPROM)
+const int EEPROM_ADDR_AGE_LO = 18;
+const int EEPROM_ADDR_AGE_HI = 19;
+// EEPROM_ADDR_MUSIC = 20 (AudioPlayer.h)
+const int EEPROM_ADDR_MAGIC = 100;
+const uint8_t EEPROM_MAGIC = 0x42;
+
+unsigned int ageMinutes = 0;          // minutes towards the next birthday
+unsigned long lastMinuteTick = 0;
+unsigned long nextLoveNote = 0;
+int lastSpecialDayShown = -1;
+
+// Reads the RTC (if the board has one) and sets currentSpecialDay.
+// Returns the current month, or 0 if the date is unknown.
+int refreshSpecialDay() {
+    if (!M5.Rtc.isEnabled()) {
+        currentSpecialDay = -1;
+        return 0;
+    }
+    auto dt = M5.Rtc.getDateTime();
+    if (dt.date.year < 2024) {  // clock was never set
+        currentSpecialDay = -1;
+        return 0;
+    }
+    currentSpecialDay = checkSpecialDay(dt.date.month, dt.date.date);
+    return dt.date.month;
+}
+
+void saveAll() {
+    pet.saveToEEPROM();
+    EEPROM.write(EEPROM_ADDR_AGE_LO, ageMinutes & 0xFF);
+    EEPROM.write(EEPROM_ADDR_AGE_HI, (ageMinutes >> 8) & 0xFF);
+    EEPROM.commit();
+}
+
 void setup() {
 
-    // Enable internal mic in configuratio
+    // The internal mic is only switched on during the candle game
+    // (it shares the audio bus with the speaker).
     auto cfg = M5.config();
     cfg.internal_mic = true;
     M5.begin(cfg);
@@ -13,10 +56,6 @@ void setup() {
     Serial.begin(115200);
     Serial.println("\n=== Tamagotchi Starting ===");
 
-    // Allocate sample memory
-    micSamples = (int16_t*)malloc(SAMPLE_COUNT * sizeof(int16_t));
-
-    M5.Mic.begin();
 
     // M5.begin(cfg) configures and manages internal hardware pins
     // pinMode(4, OUTPUT);
@@ -35,10 +74,10 @@ void setup() {
 
     EEPROM.begin(512);
 
-    uint8_t magicByte = EEPROM.read(100);
-    if (magicByte != 0x42) {
+    uint8_t magicByte = EEPROM.read(EEPROM_ADDR_MAGIC);
+    if (magicByte != EEPROM_MAGIC) {
 
-        EEPROM.write(100, 0x42);
+        EEPROM.write(EEPROM_ADDR_MAGIC, EEPROM_MAGIC);
         EEPROM.write(0, 0);
         EEPROM.write(1, 8);
         EEPROM.write(2, 4);
@@ -57,11 +96,17 @@ void setup() {
         EEPROM.write(15, 0);
         EEPROM.write(16, 0);
         EEPROM.write(17, 0);
+        EEPROM.write(EEPROM_ADDR_AGE_LO, 0);
+        EEPROM.write(EEPROM_ADDR_AGE_HI, 0);
+        EEPROM.write(EEPROM_ADDR_MUSIC, 0);
         EEPROM.commit();
     }
 
 
     pet.loadFromEEPROM();
+    ageMinutes = EEPROM.read(EEPROM_ADDR_AGE_LO) | (EEPROM.read(EEPROM_ADDR_AGE_HI) << 8);
+    if (ageMinutes >= AGE_INTERVAL_MIN) ageMinutes = 0;
+    bgMusicEnabled = EEPROM.read(EEPROM_ADDR_MUSIC) == 1;
 
     clockSetTime = millis();
     hatchTime = millis();
@@ -82,7 +127,12 @@ void setup() {
     delay(200);
 
 
-    startBackgroundMusic(0);
+    // December? Start with the Christmas carols.
+    int month = refreshSpecialDay();
+    startBackgroundMusic(month == 12 ? christmasTrackIndex() : 0);
+
+    lastMinuteTick = millis();
+    nextLoveNote = millis() + random(LOVE_NOTE_MIN_MS, LOVE_NOTE_MAX_MS);
 
 
     delay(100);
@@ -109,22 +159,13 @@ void loop() {
     M5.Imu.getGyro(&gyroX, &gyroY, &gyroZ);
 
 
-    if (M5.Mic.isEnabled() && micSamples != nullptr) {
-        // Record at 16000 Hz into micSamples and only update micLevel when new data
-        if (M5.Mic.isEnabled() && micSamples != nullptr) {
-        // Record at 16000 Hz into micSamples. Only update micLevel when new data arrives
-        if (M5.Mic.record(micSamples, SAMPLE_COUNT, 16000)) {
-            int32_t sum = 0;
-            for (int i = 0; i < SAMPLE_COUNT; i++) {
-                sum += abs(micSamples[i]);
-            }
-            micLevel = sum / SAMPLE_COUNT;
-        } 
+    // Safety net: the mic must never stay on outside the candle game
+    if (micActive && currentState != STATE_BLOW_CANDLE) {
+        micStop();
     }
-}
 
-    bool lowBattery = batteryLevel < 20;
     updateBattery();
+    bool lowBattery = batteryLevel >= 0 && batteryLevel < 20;
 
     isFlat = (abs(accelZ - 1.0) < 0.2 && abs(accelX) < 0.2 && abs(accelY) < 0.2);
 
@@ -133,8 +174,15 @@ void loop() {
 
 
 
+    static unsigned long lastButtonTime = 0;
+    if (M5.BtnA.isPressed() || M5.BtnB.isPressed()) {
+        lastButtonTime = now;
+    }
+
+    // Falls asleep after lying flat for a minute without being touched
     if (isFlat && currentState == STATE_IDLE &&
-        (now - lastAutoStateChange > AUTO_STATE_COOLDOWN)) {
+        (now - lastAutoStateChange > AUTO_STATE_COOLDOWN) &&
+        (now - lastButtonTime > 60000)) {
         currentState = STATE_SLEEPING;
         stateStartTime = now;
         lastAutoStateChange = now;
@@ -193,6 +241,13 @@ void loop() {
 
 
 
+    // Like a real Tamagotchi, the pet doesn't get hungry or sad while asleep
+    if (currentState == STATE_SLEEPING) {
+        lastHungerUpdate = now;
+        lastHappinessUpdate = now;
+        lastEnergyUpdate = now;
+    }
+
     if (now - lastHungerUpdate > HUNGER_INTERVAL) {
         pet.hunger--;
         if (pet.hunger < 0) pet.hunger = 0;
@@ -211,6 +266,40 @@ void loop() {
         lastEnergyUpdate = now;
     }
 
+
+    if (now - lastMinuteTick >= 60000) {
+        lastMinuteTick = now;
+
+        if (currentState != STATE_DEAD && pet.stage != STAGE_EGG) {
+            ageMinutes++;
+            if (ageMinutes >= AGE_INTERVAL_MIN) {
+                ageMinutes = 0;
+                pet.updateAge();
+                M5.Speaker.tone(1568, 120);
+            }
+        }
+
+        refreshSpecialDay();
+    }
+
+    // Special day (birthday, Valentine's, Christmas...): show the message once
+    if (currentSpecialDay >= 0 && currentSpecialDay != lastSpecialDayShown &&
+        currentState == STATE_IDLE) {
+        lastSpecialDayShown = currentSpecialDay;
+        loveNoteText = specialDays[currentSpecialDay].message;
+        currentState = STATE_LOVE_NOTE;
+        stateStartTime = now;
+    }
+
+    // Surprise love note when the pet is happy
+    if (currentState == STATE_IDLE && now >= nextLoveNote) {
+        nextLoveNote = now + random(LOVE_NOTE_MIN_MS, LOVE_NOTE_MAX_MS);
+        if (pet.happiness >= 3 && !pet.isSick) {
+            loveNoteText = nullptr;  // pick a random one
+            currentState = STATE_LOVE_NOTE;
+            stateStartTime = now;
+        }
+    }
 
     if (currentState != STATE_DEAD) {
         schedulePoop();
@@ -272,7 +361,7 @@ void loop() {
                 startBackgroundMusic(currentBGTrack);
             }
         } else if (currentState == STATE_MINIGAME_CATCH || currentState == STATE_MINIGAME_JUMP ||
-                   currentState == STATE_DANCE_MUSIC) {
+                   currentState == STATE_MINIGAME_FISHING || currentState == STATE_DANCE_MUSIC) {
 
             stopBackgroundMusic();
         }
@@ -317,6 +406,9 @@ void loop() {
         case STATE_MINIGAME_JUMP:
             handleMinigameJump();
             break;
+        case STATE_MINIGAME_FISHING:
+            handleMinigameFishing();
+            break;
         case STATE_MINIGAME_RESULT:
             handleMinigameResult();
             break;
@@ -359,6 +451,7 @@ void loop() {
     if (currentState != STATE_MINIGAME_MENU &&
         currentState != STATE_MINIGAME_CATCH &&
         currentState != STATE_MINIGAME_JUMP &&
+        currentState != STATE_MINIGAME_FISHING &&
         currentState != STATE_MINIGAME_RESULT &&
         currentState != STATE_FORTUNE_COOKIE &&
         currentState != STATE_DANCE_MUSIC &&
@@ -385,25 +478,7 @@ void loop() {
 
     static unsigned long lastSave = 0;
     if (now - lastSave > 60000) {
-        EEPROM.write(0, pet.sleeping);
-        EEPROM.write(1, pet.sleep);
-        EEPROM.write(2, pet.happiness);
-        EEPROM.write(3, pet.hunger);
-        EEPROM.write(4, pet.energy);
-        EEPROM.write(5, pet.age);
-        EEPROM.write(6, pet.mood);
-        EEPROM.write(7, pet.weight);
-        EEPROM.write(8, pet.discipline);
-        EEPROM.write(9, pet.careMistakes);
-        EEPROM.write(10, pet.poopCount);
-        EEPROM.write(11, pet.isSick);
-        EEPROM.write(12, (int)pet.stage);
-        EEPROM.write(13, pet.lightsOn);
-        EEPROM.write(14, pet.hasToothache);
-        EEPROM.write(15, pet.isSulking);
-        EEPROM.write(16, pet.snackStreak);
-        EEPROM.write(17, pet.medicineNeeded);
-        EEPROM.commit();
+        saveAll();
         lastSave = now;
     }
 

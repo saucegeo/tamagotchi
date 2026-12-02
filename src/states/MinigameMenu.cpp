@@ -2,106 +2,147 @@
 #include "app/GameContext.h"
 #include <M5Unified.h>
 
-
-
 int minigameSelection = 0;
+
+namespace {
+
+enum MenuItem {
+    ITEM_CATCH,
+    ITEM_JUMP,
+    ITEM_FISH,
+    ITEM_FORTUNE,
+    ITEM_DANCE,
+    ITEM_SHAKE,
+    ITEM_CANDLE,
+    ITEM_LOVE,
+    ITEM_MUSIC,
+    ITEM_EXIT,
+    ITEM_COUNT
+};
+
+const char* itemLabel(int i) {
+    switch (i) {
+        case ITEM_CATCH:   return "CATCH";
+        case ITEM_JUMP:    return "JUMP";
+        case ITEM_FISH:    return "FISHING";
+        case ITEM_FORTUNE: return "FORTUNE";
+        case ITEM_DANCE:   return "DANCE";
+        case ITEM_SHAKE:   return "SHAKE";
+        case ITEM_CANDLE:  return "CANDLE";
+        case ITEM_LOVE:    return "LOVE";
+        case ITEM_MUSIC:   return bgMusicEnabled ? "MUSIC: ON" : "MUSIC: OFF";
+        default:           return "EXIT";
+    }
+}
+
+// Games that are not allowed while the pet is sick
+bool isGame(int i) {
+    return i != ITEM_MUSIC && i != ITEM_EXIT && i != ITEM_FORTUNE;
+}
+
+void goIdle() {
+    currentState = STATE_IDLE;
+    minigameSelection = 0;
+    M5.Speaker.tone(800, 50);
+}
+
+}  // namespace
 
 void handleMinigameMenu() {
     canvas.setTextColor(TFT_YELLOW, TFT_BLACK);
     canvas.setTextSize(2);
     canvas.setCursor(20, 10);
-    canvas.print("MENU");
+    canvas.print("PLAY");
     canvas.setTextSize(1);
 
-
-    if (!pet.canPlay()) {
+    bool sick = !pet.canPlay();
+    if (sick) {
         canvas.setTextColor(TFT_RED, TFT_BLACK);
-        canvas.setCursor(80, 12);
-        canvas.print("SICK!");
+        canvas.setCursor(80, 14);
+        canvas.print("SICK! Give medicine");
     }
 
+    // Show previous / current / next item
+    for (int row = 0; row < 3; row++) {
+        int index = minigameSelection - 1 + row;
+        if (index < 0 || index >= ITEM_COUNT) continue;
 
-    const char* menuOptions[] = {
-        "CATCH", "JUMP", "FORTUNE",
-        "DANCE", "SHAKE", "CANDLE", "LOVE", "EXIT"
-    };
-    int numOptions = 8;
-
-
-    for (int i = 0; i < 3 && (minigameSelection - 1 + i) < numOptions; i++) {
-        int optionIndex = minigameSelection - 1 + i;
-        if (optionIndex < 0) optionIndex = 0;
-
-        canvas.setTextColor(i == 1 ? TFT_GREEN : TFT_WHITE, TFT_BLACK);
-        canvas.setCursor(20, 35 + (i * 15));
-        canvas.print(i == 1 ? "> " : "  ");
-        canvas.print(menuOptions[optionIndex]);
+        bool selected = (row == 1);
+        bool locked = sick && isGame(index);
+        uint16_t color = locked ? TFT_DARKGREY : (selected ? TFT_GREEN : TFT_WHITE);
+        canvas.setTextColor(color, TFT_BLACK);
+        canvas.setCursor(20, 38 + (row * 16));
+        canvas.print(selected ? "> " : "  ");
+        canvas.print(itemLabel(index));
     }
 
+    // Position indicator
     canvas.setTextColor(TFT_DARKGREY, TFT_BLACK);
+    canvas.setCursor(canvas.width() - 40, canvas.height() - 10);
+    canvas.printf("%d/%d", minigameSelection + 1, ITEM_COUNT);
+
     canvas.setCursor(10, canvas.height() - 10);
     canvas.print("A:Select B:Next");
 
     if (M5.BtnA.wasPressed()) {
+        if (sick && isGame(minigameSelection)) {
+            M5.Speaker.tone(300, 150);
+            return;
+        }
 
         stateStartTime = millis();
-        switch(minigameSelection) {
-            case 0:
+        M5.Speaker.tone(1600, 50);
+
+        switch (minigameSelection) {
+            case ITEM_CATCH:
                 currentState = STATE_MINIGAME_CATCH;
-                objectX = random(20, 120);
-                objectY = 10;
-                playerX = 60;
                 gameScore = 0;
                 gameActive = true;
                 break;
-            case 1:
+            case ITEM_JUMP:
                 currentState = STATE_MINIGAME_JUMP;
-                objectX = 0;
-                playerX = 30;
                 gameScore = 0;
                 gameActive = true;
                 break;
-            case 2:
+            case ITEM_FISH:
+                currentState = STATE_MINIGAME_FISHING;
+                gameScore = 0;
+                gameActive = true;
+                break;
+            case ITEM_FORTUNE:
                 currentState = STATE_FORTUNE_COOKIE;
-                // Choose one message randomly and output it on screen
                 randomFortune = random(0, totalFortunes);
                 break;
-            case 3:
+            case ITEM_DANCE:
                 currentState = STATE_DANCE_MUSIC;
                 break;
-            case 4:
+            case ITEM_SHAKE:
                 currentState = STATE_SHAKE_CLEAN;
                 roomMess = 20;
                 shakeCount = 0;
                 break;
-            case 5:
+            case ITEM_CANDLE:
                 currentState = STATE_BLOW_CANDLE;
                 break;
-            case 6:
+            case ITEM_LOVE:
                 currentState = STATE_LOVE_METER;
                 heartLevel = 0;
                 buttonPressCount = 0;
                 loveMeterStartTime = millis();
                 break;
-            case 7:
-                currentState = STATE_IDLE;
-                minigameSelection = 0;
-                M5.Speaker.tone(800, 50);
+            case ITEM_MUSIC:
+                setBackgroundMusicEnabled(!bgMusicEnabled);
+                break;
+            default:
+                goIdle();
                 break;
         }
-
-        M5.Speaker.tone(1600, 50);
     } else if (M5.BtnB.wasPressed()) {
-
-        minigameSelection++;
-        if (minigameSelection >= numOptions) minigameSelection = 0;
+        minigameSelection = (minigameSelection + 1) % ITEM_COUNT;
         M5.Speaker.tone(1100, 30);
     }
 
-
     if (M5.BtnB.pressedFor(1000)) {
-        currentState = STATE_IDLE;
-        minigameSelection = 0;
-        M5.Speaker.tone(800, 50);
+        goIdle();
     }
-};
+}

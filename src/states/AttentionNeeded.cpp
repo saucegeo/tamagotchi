@@ -8,6 +8,11 @@
 
 
 void handleAttentionNeededState() {
+    static unsigned long enterStamp = 0;
+    if (stateJustEntered(enterStamp)) {
+        M5.Speaker.tone(2200, 60);
+    }
+
     int centerX = canvas.width() / 2 + 30;
     int centerY = canvas.height() / 2 + 10;
     drawCharacter(centerX, centerY);

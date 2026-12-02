@@ -1,8 +1,9 @@
 #include "PetRender.h"
 #include "app/GameContext.h"
 #include <M5Unified.h>
+#include "ui/Widgets.h"
 
-int animationFrame = NULL;
+int animationFrame = 0;
 
 
 void drawEgg(int x, int y) {
@@ -55,12 +56,8 @@ void drawCharacter(int x, int y, bool heartEyes) {
     int eyeY = y - 5;
     if (heartEyes) {
 
-        canvas.setTextColor(TFT_RED, bodyColor);
-        canvas.setTextSize(1);
-        canvas.setCursor(x - 10, eyeY - 3);
-        canvas.print("♥");
-        canvas.setCursor(x + 4, eyeY - 3);
-        canvas.print("♥");
+        drawHeartIcon(x - 11, eyeY - 3, 7, TFT_RED);
+        drawHeartIcon(x + 3, eyeY - 3, 7, TFT_RED);
     } else if (pet.isSulking) {
 
         canvas.fillCircle(x - 8, eyeY, 2, TFT_BLACK);

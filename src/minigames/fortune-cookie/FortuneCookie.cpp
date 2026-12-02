@@ -53,9 +53,7 @@ void handleFortuneCookie() {
         if (M5.BtnA.wasPressed() || M5.BtnB.wasPressed()) {
             cookieCracked = true;
             crackTime = millis();
-            M5.Speaker.tone(1000, 80);
-            delay(80);
-            M5.Speaker.tone(1200, 80);
+            M5.Speaker.tone(1100, 120);
         }
     
     } else { // The cookie is being cracked open
@@ -85,35 +83,30 @@ void handleFortuneCookie() {
             canvas.setCursor(10, 30);
 
 
+            // Word wrap that fits the 240px screen (6px per character).
+            // A "\n" in a message forces a new line.
             const char* fortune = fortuneMessages[randomFortune];
-            int lineY = 35;
-            int lineWidth = 0;
-            int wordStart = 0;
-
-            for (int i = 0; i <= strlen(fortune); i++) {
-                if (fortune[i] == ' ' || fortune[i] == '\0') {
-
-                    char word[20];
-                    strncpy(word, fortune + wordStart, i - wordStart);
-                    word[i - wordStart] = '\0';
-
-                    canvas.setCursor(10 + lineWidth * 6, lineY);
-                    canvas.print(word);
-                    canvas.print(" ");
-
-                    lineWidth += strlen(word) + 1;
-
-
-                    if (lineWidth > 17) {
-                        lineY += 12;
-                        lineWidth = 0;
-                    }
-
-                    wordStart = i + 1;
+            const int MAX_CHARS = 36;
+            int lineY = 32;
+            int col = 0;
+            const char* p = fortune;
+            while (*p && lineY < canvas.height() - 20) {
+                if (*p == '\n') { lineY += 11; col = 0; p++; continue; }
+                if (*p == ' ') {
+                    if (col > 0) { canvas.print(' '); col++; }
+                    p++;
+                    continue;
                 }
+                // Measure the next word
+                int len = 0;
+                while (p[len] && p[len] != ' ' && p[len] != '\n') len++;
+                if (col > 0 && col + len > MAX_CHARS) { lineY += 11; col = 0; }
+                canvas.setCursor(10 + col * 6, lineY);
+                for (int i = 0; i < len; i++) canvas.print(p[i]);
+                col += len;
+                p += len;
             }
 
-            
             if ((crackElapsed / 300) % 2 == 0) {
                 canvas.setTextColor(TFT_YELLOW, TFT_BLACK);
                 canvas.setCursor(5, 25);

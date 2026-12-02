@@ -11,7 +11,6 @@ static int lives;
 static int hitAnimTimer;
 static bool showInstructions;
 static int speedIncrease;
-static bool initialized = false;
 
 
 static int playerY;
@@ -37,7 +36,7 @@ void updateJumpGamePhysics() {
 
 
     if (objectX + 8 >= playerX - 4 && objectX <= playerX + 4) {
-        if (playerY >= groundY - 10) {
+        if (playerY + 4 >= groundY - 10) {
             lives--;
             hitAnimTimer = 20;
             M5.Speaker.tone(300, 100);
@@ -46,7 +45,7 @@ void updateJumpGamePhysics() {
             objectX = canvas.width() + 20;
 
             if (lives <= 0) {
-
+                M5.Speaker.tone(1800, 100);
                 currentState = STATE_MINIGAME_RESULT;
                 stateStartTime = millis();
                 gameActive = false;
@@ -78,14 +77,7 @@ void drawJumpGameGraphics() {
 
 
     for (int i = 0; i < lives; i++) {
-        canvas.setTextColor(TFT_RED, TFT_BLACK);
-        canvas.setCursor(canvas.width() - 30 + (i * 10), 5);
-
-
-         for (int i = 0; i < lives; i++) {
-
-            canvas.fillCircle(canvas.width() - 30 + (i * 10), 8, 3, TFT_RED);
-        }
+        drawHeartIcon(canvas.width() - 36 + (i * 11), 4, 9, TFT_RED);
     }
 
 
@@ -122,11 +114,13 @@ void drawJumpGameGraphics() {
 
 void handleMinigameJump() {
 
-    if (gameActive == false) {
-        initialized = false;
-    }
+    static unsigned long enterStamp = 0;
 
-    if (initialized == false && gameActive == true) {
+    // Reset everything each time the game is opened from the menu
+    if (stateJustEntered(enterStamp)) {
+        velocityY = 0;
+        gameScore = 0;
+        gameActive = true;
         isJumping = false;
         jumpProgress = 0;
         lives = 3;
@@ -138,8 +132,6 @@ void handleMinigameJump() {
         playerX = 30;
         groundY = canvas.height() - 20;
         playerY = groundY;
-
-        initialized = true;
     }
 
     unsigned long elapsed = millis() - stateStartTime;
@@ -163,7 +155,7 @@ void handleMinigameJump() {
 
 
     if ((M5.BtnA.wasPressed() || M5.BtnB.wasPressed()) && !isJumping) {
-        velocityY = -12;
+        velocityY = -8.5;
         isJumping = true;
         jumpProgress = 0;
         M5.Speaker.tone(1000, 50);

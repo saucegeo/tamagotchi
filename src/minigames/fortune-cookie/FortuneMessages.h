@@ -1,5 +1,5 @@
 #ifndef FORTUNE_MESSAGES_H
-#define FORTUNE_MESSAGE_H
+#define FORTUNE_MESSAGES_H
 
 
 const char* fortuneMessages[] {

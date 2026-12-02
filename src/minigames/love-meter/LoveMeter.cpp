@@ -7,14 +7,24 @@ unsigned long loveMeterStartTime = 0;
 void handleLoveMeter() {
     static bool showInstructions = true;
     static int particles[10] = {0};
+    static unsigned long enterStamp = 0;
+
+    if (stateJustEntered(enterStamp)) {
+        showInstructions = true;
+        heartLevel = 0;
+        buttonPressCount = 0;
+        loveMeterStartTime = millis();
+        for (int i = 0; i < 10; i++) particles[i] = 0;
+    }
 
     int centerX = canvas.width() / 2;
     int centerY = canvas.height() / 2;
-    unsigned long elapsed = millis() - loveMeterStartTime;
-    unsigned long timeLeft = 10000 - elapsed;
+    const unsigned long INTRO_MS = 3000;
+    const unsigned long GAME_MS = 10000;
+    unsigned long sinceStart = millis() - loveMeterStartTime;
 
 
-    if (elapsed < 2000 && showInstructions) {
+    if (sinceStart < INTRO_MS && showInstructions) {
         canvas.setTextColor(TFT_MAGENTA, TFT_BLACK);
         canvas.setTextSize(2);
         canvas.setCursor(10, 20);
@@ -28,11 +38,15 @@ void handleLoveMeter() {
         canvas.setTextColor(TFT_YELLOW, TFT_BLACK);
         canvas.setTextSize(3);
         canvas.setCursor(centerX - 10, centerY + 5);
-        canvas.printf("%d", 3 - (elapsed / 1000));
+        canvas.printf("%lu", 3 - (sinceStart / 1000));
         canvas.setTextSize(1);
         return;
     }
     showInstructions = false;
+
+    // The 10 second timer starts after the countdown
+    unsigned long elapsed = sinceStart - INTRO_MS;
+    unsigned long timeLeft = elapsed < GAME_MS ? GAME_MS - elapsed : 0;
 
     canvas.setTextColor(TFT_MAGENTA, TFT_BLACK);
     canvas.setTextSize(2);
@@ -67,9 +81,7 @@ void handleLoveMeter() {
 
     for (int i = 0; i < 10; i++) {
         if (particles[i] > 0) {
-            canvas.setTextColor(TFT_RED, TFT_BLACK);
-            canvas.setCursor(10 + (i * 12), canvas.height() - particles[i]);
-            canvas.print("\x03");
+            drawHeartIcon(10 + (i * 12), canvas.height() - particles[i], 7, TFT_RED);
             particles[i] += 2;
             if (particles[i] > canvas.height()) particles[i] = 0;
         }
@@ -113,14 +125,14 @@ void handleLoveMeter() {
         canvas.setTextColor(TFT_CYAN, TFT_BLACK);
     }
     canvas.setCursor(10, 65);
-    canvas.printf("Time: %ld.%ld", timeLeft / 1000, (timeLeft % 1000) / 100);
+    canvas.printf("Time: %lu.%lu", timeLeft / 1000, (timeLeft % 1000) / 100);
 
     canvas.setTextColor(TFT_DARKGREY, TFT_BLACK);
     canvas.setCursor(10, canvas.height() - 10);
     canvas.printf("Taps: %d", buttonPressCount);
 
 
-    if (elapsed > 10000) {
+    if (timeLeft == 0) {
         currentState = STATE_MINIGAME_RESULT;
         gameScore = heartLevel / 10;
         stateStartTime = millis();

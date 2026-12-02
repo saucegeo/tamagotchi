@@ -8,6 +8,19 @@ void handleShakeClean() {
     static bool showInstructions = true;
     static int cleanParticles[15] = {0};
     static int totalShakes = 0;
+    static int cleanAnim = 0;
+    static unsigned long celebStartTime = 0;
+    static unsigned long enterStamp = 0;
+
+    if (stateJustEntered(enterStamp)) {
+        showInstructions = true;
+        totalShakes = 0;
+        cleanAnim = 0;
+        celebStartTime = 0;
+        roomMess = 20;
+        shakeCount = 0;
+        for (int i = 0; i < 15; i++) cleanParticles[i] = 0;
+    }
 
     int centerX = canvas.width() / 2 + 30;
     int centerY = canvas.height() / 2;
@@ -30,6 +43,10 @@ void handleShakeClean() {
                            centerX + 2, centerY + 30, TFT_YELLOW);
         return;
     }
+    if (showInstructions) {
+        // Ignore shakes that happened during the intro screen
+        shakeCount = 0;
+    }
     showInstructions = false;
 
 
@@ -51,7 +68,6 @@ void handleShakeClean() {
     drawProgressBar(5, 15, 110, 8, 20 - roomMess, 20, TFT_GREEN);
 
 
-    static int cleanAnim = 0;
     if (shakeCount > 0) {
         cleanAnim = 15;
     } else if (cleanAnim > 0) {
@@ -114,12 +130,11 @@ void handleShakeClean() {
 
 
     if (roomMess <= 0) {
-        static unsigned long celebStartTime = 0;
         if (celebStartTime == 0) {
             celebStartTime = millis();
-            M5.Speaker.tone(1500, 100);
-            delay(100);
-            M5.Speaker.tone(1800, 100);
+            // Shaking the room clean also cleans up the pet's poop
+            pet.cleanPoop();
+            M5.Speaker.tone(1800, 150);
         }
 
         unsigned long celebTime = millis() - celebStartTime;
@@ -141,10 +156,13 @@ void handleShakeClean() {
             }
         }
 
+        canvas.setTextColor(TFT_WHITE, TFT_BLACK);
+        canvas.setCursor(15, 55);
+        canvas.print("Poop cleaned up!");
+
         if (celebTime > 2500) {
-            pet.updateHappiness(3);
+            pet.updateHappiness(2);
             currentState = STATE_IDLE;
-            celebStartTime = 0;
         }
         return;
     }

@@ -10,10 +10,8 @@ void handlePlayingState() {
 
     int heartOffset = (millis() - stateStartTime) / 100 % 20;
     canvas.setTextColor(TFT_MAGENTA, TFT_BLACK);
-    canvas.setCursor(centerX - 25, centerY - heartOffset);
-    canvas.print("♥");
-    canvas.setCursor(centerX + 25, centerY - heartOffset - 5);
-    canvas.print("♥");
+    drawHeartIcon(centerX - 25, centerY - heartOffset, 9, TFT_MAGENTA);
+    drawHeartIcon(centerX + 25, centerY - heartOffset - 5, 9, TFT_MAGENTA);
 
     if (millis() - stateStartTime > 2000) {
         currentState = STATE_IDLE;

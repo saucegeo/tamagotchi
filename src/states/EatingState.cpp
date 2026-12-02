@@ -40,10 +40,8 @@ void handleEatingState() {
     if (elapsed > 1500) {
         canvas.setTextColor(TFT_YELLOW, TFT_BLACK);
         canvas.setTextSize(2);
-        canvas.setCursor(centerX - 35, centerY - 20);
-        canvas.print("♥");
-        canvas.setCursor(centerX + 20, centerY - 25);
-        canvas.print("♥");
+        drawHeartIcon(centerX - 35, centerY - 20, 9, TFT_MAGENTA);
+        drawHeartIcon(centerX + 20, centerY - 25, 9, TFT_MAGENTA);
 
         canvas.setTextSize(1);
         canvas.setTextColor(TFT_GREEN, TFT_BLACK);

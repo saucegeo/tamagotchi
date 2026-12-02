@@ -3,6 +3,7 @@
 #include <M5Unified.h>
 #include "app/GameContext.h"
 #include "content/SpecialDays.h"
+#include "ui/Widgets.h"
 
 
 void drawStatsBar() {
@@ -24,7 +25,7 @@ void drawStatsBar() {
 
 
     canvas.setCursor(5, 32);
-    canvas.print("♡:");
+    canvas.print("J:");
     drawHearts(20, 32, pet.happiness, 4, TFT_YELLOW);
 
 
@@ -63,15 +64,7 @@ void drawStatsBar() {
 
 void drawHearts(int x, int y, int filled, int total, uint16_t color) {
     for (int i = 0; i < total; i++) {
-        if (i < filled) {
-
-            canvas.setTextColor(color, TFT_BLACK);
-        } else {
-
-            canvas.setTextColor(TFT_DARKGREY, TFT_BLACK);
-        }
-        canvas.setCursor(x + (i * 12), y);
-        canvas.print("♥");
+        drawHeartIcon(x + (i * 12), y, 8, i < filled ? color : TFT_DARKGREY);
     }
 }
 

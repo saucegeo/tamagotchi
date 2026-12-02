@@ -7,10 +7,10 @@ unsigned long lastMedicineTime = 0;
 int consecutiveSnacks = 0;
 unsigned long lastAttentionTime = 0;
 unsigned long lastAnimUpdate = 0;
-const unsigned long ATTENTION_COOLDOWN = 10000;
+const unsigned long ATTENTION_COOLDOWN = 45000;
 const unsigned long ATTENTION_TIMEOUT = 900000;
-const unsigned long DEATH_THRESHOLD = 7200000;
-const unsigned long SICKNESS_DEATH_THRESHOLD = 5400000;
+const unsigned long DEATH_THRESHOLD = 21600000;          // 6 h at 0 hearts
+const unsigned long SICKNESS_DEATH_THRESHOLD = 14400000; // 4 h sick
 
 
 void updateSicknessSystem() {

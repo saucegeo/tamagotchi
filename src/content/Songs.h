@@ -10,9 +10,13 @@ inline const char* BACKGROUND_MUSIC[] = {
     "Gentle:d=4,o=5,b=120:8g,8a,8b,8g,8a,8b,8c6,8b,8a,8g,8f,8e,8d,8e,8f,8g,2g,8g,8a,8b,8g,8a,8b,8c6,8b,8a,8g,2g",
     "Peaceful:d=4,o=5,b=100:8c,8d,8e,8f,8g,8a,8g,8f,8e,8d,8c,8d,2e,8f,8g,8a,8b,8a,8g,8f,8e,8f,2g",
     "Meadow:d=8,o=5,b=140:e,g,e,c,d,f,d,4g,e,g,e,c,d,f,d,4c6,c6,b,a,g,f,e,d,4c",
-    "Dreamy:d=4,o=5,b=90:c6,e6,g6,2e6,d6,f6,a6,2f6,e6,g6,c7,2g6,f6,a6,c7,2c7"
+    "Dreamy:d=4,o=5,b=90:c6,e6,g6,2e6,d6,f6,a6,2f6,e6,g6,c7,2g6,f6,a6,c7,2c7",
+    // Public-domain Christmas carols
+    "Jingle:d=4,o=5,b=140:8e,8e,4e,8e,8e,4e,8e,8g,8c,8d,2e,8f,8f,8f,8f,8f,8e,8e,16e,16e,8e,8d,8d,8e,4d,4g",
+    "WeWish:d=4,o=5,b=140:d,g,8g,8a,8g,8f#,e,e,e,a,8a,8b,8a,8g,f#,d,d,b,8b,8c6,8b,8a,g,e,8d,8d,e,a,f#,2g",
+    "Silent:d=4,o=5,b=90:8g.,16a,8g,2e.,8g.,16a,8g,2e.,2d6,4d6,2b.,2c6,4c6,2g.,2a,4a,8c6.,16b,8a,8g.,16a,8g,2e."
 };
-inline const int BACKGROUND_MUSIC_COUNT = 5;
+inline const int BACKGROUND_MUSIC_COUNT = 8;
 
 // not used yet need to be implemented
 inline const char* MINIGAME_MUSIC[] = {

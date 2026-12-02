@@ -5,6 +5,7 @@
 #include "app/GameContext.h"
 #include "audio/RTTTL.h"
 #include "content/Songs.h"
+#include "content/LoveNotes.h"
 #include "content/SpecialDays.h"
 #include "hardware/AudioPlayer.h"
 #include "hardware/Microphone.h"
